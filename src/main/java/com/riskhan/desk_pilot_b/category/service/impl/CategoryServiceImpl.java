@@ -41,9 +41,12 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     @Transactional
     public CategoryResponse update(UUID id, CategoryRequest request, UUID tenantId) {
-        Category category = categoryRepository.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(CategoryServiceImpl::notFound);
-        return save(category, request);
+        return save(getById(id, tenantId), request);
+    }
+
+    @Override
+    public Category getById(UUID id, UUID tenantId) {
+        return categoryRepository.findByIdAndTenantId(id, tenantId).orElseThrow(CategoryServiceImpl::notFound);
     }
 
     @Override

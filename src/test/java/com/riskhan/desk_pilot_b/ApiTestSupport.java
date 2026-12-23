@@ -1,15 +1,19 @@
 package com.riskhan.desk_pilot_b;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -19,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@TestPropertySource(properties = "app.uploads.dir=target/test-uploads")
 public abstract class ApiTestSupport {
 
     protected static final String PASSWORD = "password123";
@@ -49,6 +54,13 @@ public abstract class ApiTestSupport {
                 """.formatted(company.code(), email, PASSWORD)).andExpect(status().isOk()), "$.token");
     }
 
+    /** Creates a staff member and returns their id. */
+    protected String newStaff(Company company, String email, String role) throws Exception {
+        return read(post(company.adminToken(), "/users", """
+                {"fullName":"%s","email":"%s","password":"%s","role":"%s","categoryIds":[]}
+                """.formatted(email, email, PASSWORD, role)).andExpect(status().isCreated()), "$.id");
+    }
+
     /** Returns the id of the new category. */
     protected String newCategory(Company company, String name) throws Exception {
         return read(post(company.adminToken(), "/categories", """
@@ -66,6 +78,18 @@ public abstract class ApiTestSupport {
 
     protected ResultActions put(String token, String path, String json) throws Exception {
         return send(HttpMethod.PUT, token, path, json);
+    }
+
+    /** Sends a form with files, as the ticket and message forms do. */
+    protected ResultActions postForm(
+            String token, String path, Map<String, String> fields, MockMultipartFile... files) throws Exception {
+        var request = multipart("/api/v1" + path);
+        for (MockMultipartFile file : files) {
+            request.file(file);
+        }
+        fields.forEach(request::param);
+        request.header("Authorization", "Bearer " + token);
+        return mvc.perform(request);
     }
 
     protected static String read(ResultActions result, String jsonPath) throws Exception {

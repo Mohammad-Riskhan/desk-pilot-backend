@@ -2,6 +2,7 @@ package com.riskhan.desk_pilot_b.user.controller;
 
 import com.riskhan.desk_pilot_b.common.dto.PageResponse;
 import com.riskhan.desk_pilot_b.common.security.CurrentUser;
+import com.riskhan.desk_pilot_b.user.dto.AgentOption;
 import com.riskhan.desk_pilot_b.user.dto.CreateStaffRequest;
 import com.riskhan.desk_pilot_b.user.dto.UpdateStaffRequest;
 import com.riskhan.desk_pilot_b.user.dto.UserGroup;
@@ -9,6 +10,7 @@ import com.riskhan.desk_pilot_b.user.dto.UserListItem;
 import com.riskhan.desk_pilot_b.user.service.UserService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -39,6 +41,13 @@ public class UserController {
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @AuthenticationPrincipal CurrentUser user) {
         return userService.list(group, search, page, user.tenantId());
+    }
+
+    /** For the "assign to" choice on a ticket, so team leaders can use it too. */
+    @GetMapping("/agents")
+    @PreAuthorize("hasAnyRole('TEAM_LEADER', 'COMPANY_ADMIN')")
+    public List<AgentOption> listAgents(@AuthenticationPrincipal CurrentUser user) {
+        return userService.listAgents(user.tenantId());
     }
 
     @PostMapping

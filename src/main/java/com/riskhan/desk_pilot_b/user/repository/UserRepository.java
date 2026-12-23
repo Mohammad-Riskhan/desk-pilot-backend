@@ -3,6 +3,7 @@ package com.riskhan.desk_pilot_b.user.repository;
 import com.riskhan.desk_pilot_b.user.entity.Role;
 import com.riskhan.desk_pilot_b.user.entity.User;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -17,6 +18,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByEmailAndTenantId(String email, UUID tenantId);
 
     boolean existsByEmailAndTenantId(String email, UUID tenantId);
+
+    List<User> findByTenantIdAndRoleOrderByFullName(UUID tenantId, Role role);
 
     /** The search text must be lower case. An empty text matches everyone. */
     @Query("""

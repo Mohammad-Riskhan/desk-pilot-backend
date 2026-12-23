@@ -4,6 +4,7 @@ import com.riskhan.desk_pilot_b.category.service.CategoryService;
 import com.riskhan.desk_pilot_b.common.dto.PageResponse;
 import com.riskhan.desk_pilot_b.common.exception.BusinessRuleException;
 import com.riskhan.desk_pilot_b.common.exception.ResourceNotFoundException;
+import com.riskhan.desk_pilot_b.user.dto.AgentOption;
 import com.riskhan.desk_pilot_b.user.dto.CreateStaffRequest;
 import com.riskhan.desk_pilot_b.user.dto.UpdateStaffRequest;
 import com.riskhan.desk_pilot_b.user.dto.UserGroup;
@@ -13,6 +14,7 @@ import com.riskhan.desk_pilot_b.user.entity.User;
 import com.riskhan.desk_pilot_b.user.mapper.UserMapper;
 import com.riskhan.desk_pilot_b.user.repository.UserRepository;
 import com.riskhan.desk_pilot_b.user.service.UserService;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -61,6 +63,29 @@ public class UserServiceImpl implements UserService {
     public User getById(UUID id, UUID tenantId) {
         return userRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("USER_NOT_FOUND", "User not found"));
+    }
+
+    @Override
+    public User getCustomerByEmail(String email, UUID tenantId) {
+        return Optional.ofNullable(email)
+                .flatMap(value -> userRepository.findByEmailAndTenantId(normalize(value), tenantId))
+                .filter(user -> user.getRole() == Role.CUSTOMER)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "CUSTOMER_NOT_FOUND", "No customer is registered with this email"));
+    }
+
+    @Override
+    public User getAgent(UUID id, UUID tenantId) {
+        return userRepository.findByIdAndTenantId(id, tenantId)
+                .filter(user -> user.getRole() == Role.AGENT)
+                .orElseThrow(() -> new ResourceNotFoundException("AGENT_NOT_FOUND", "Agent not found"));
+    }
+
+    @Override
+    public List<AgentOption> listAgents(UUID tenantId) {
+        return userRepository.findByTenantIdAndRoleOrderByFullName(tenantId, Role.AGENT).stream()
+                .map(user -> new AgentOption(user.getId(), user.getFullName()))
+                .toList();
     }
 
     @Override

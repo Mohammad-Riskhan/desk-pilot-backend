@@ -11,4 +11,6 @@ public interface TenantService {
     Optional<Tenant> findByCode(String code);
 
     Tenant getById(UUID id);
+
+    int nextTicketNumber(UUID id);
 }

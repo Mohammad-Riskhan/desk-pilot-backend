@@ -43,6 +43,12 @@ public class TenantServiceImpl implements TenantService {
                 .orElseThrow(() -> new ResourceNotFoundException("COMPANY_NOT_FOUND", "Company not found"));
     }
 
+    @Override
+    @Transactional
+    public int nextTicketNumber(UUID id) {
+        return tenantRepository.nextTicketNumber(id);
+    }
+
     private static String normalize(String code) {
         return code.trim().toLowerCase(Locale.ROOT);
     }
