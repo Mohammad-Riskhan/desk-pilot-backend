@@ -31,3 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Local settings and uploads ###
+/local.properties
+/uploads/

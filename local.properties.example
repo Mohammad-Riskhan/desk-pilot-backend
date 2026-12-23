@@ -1,0 +1,6 @@
+# Copy this file to local.properties (ignored by git) and fill in your values.
+DB_URL=jdbc:postgresql://localhost:5432/desk_pilot
+DB_USERNAME=postgres
+DB_PASSWORD=
+# Any random text of at least 32 characters
+JWT_SECRET=
