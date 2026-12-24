@@ -4,7 +4,7 @@ DeskPilot is a customer support (ticketing) system that several companies can us
 
 This repo is the **REST + WebSocket API**. The web app lives in [`desk_pilot_f`](../desk_pilot_f).
 
-> **Status:** this is a demo project that runs on a local machine. Everything in the spec is built except the sample data: company sign-up, customer registration, login, staff accounts, categories, tickets, conversation, attachments, auto-assignment, SLA timers, notifications, real-time updates, ratings, reports, the audit log, the AI features and company settings.
+> **Status:** this is a demo project that runs on a local machine. Everything in the spec is built: company sign-up, customer registration, login, staff accounts, categories, tickets, conversation, attachments, auto-assignment, SLA timers, notifications, real-time updates, ratings, reports, the audit log, the AI features, company settings and sample data.
 
 ## Features
 
@@ -78,6 +78,17 @@ Copy `local.properties.example` to `local.properties` (ignored by git) and fill 
 ./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
 ```
 The API runs on `http://localhost:8080`, and Flyway creates the tables on the first start.
+
+If the database has no company yet, the backend also loads a demo company with nine tickets. Log in with company code `DEMO` and password `Demo12345`:
+
+| Role | Email |
+|---|---|
+| Company Admin | `admin@demo.lk` |
+| Team Leader | `leader@demo.lk` |
+| Agent | `agent1@demo.lk`, `agent2@demo.lk` (billing only) |
+| Customer | `customer@demo.lk`, `customer2@demo.lk` |
+
+To start without it, add `app.sample-data=false` to `local.properties`. If `CLAUDE_API_KEY` is set when the sample data is loaded, the AI also checks these nine tickets once.
 
 ### 4. Test
 ```bash
