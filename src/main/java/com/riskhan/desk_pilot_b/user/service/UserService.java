@@ -28,6 +28,14 @@ public interface UserService {
 
     List<AgentOption> listAgents(UUID tenantId);
 
+    /** The agent who should get a new ticket of this category (FR-10). Empty if nobody is available. */
+    Optional<User> findAgentForNewTicket(UUID tenantId, UUID categoryId);
+
+    /** The team leaders or, in a company without any, the admin. */
+    List<User> getEscalationContacts(UUID tenantId);
+
+    void setAvailable(UUID id, boolean available, UUID tenantId);
+
     PageResponse<UserListItem> list(UserGroup group, String search, int page, UUID tenantId);
 
     UserListItem createStaff(CreateStaffRequest request, UUID tenantId);

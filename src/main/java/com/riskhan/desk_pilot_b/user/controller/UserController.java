@@ -3,6 +3,7 @@ package com.riskhan.desk_pilot_b.user.controller;
 import com.riskhan.desk_pilot_b.common.dto.PageResponse;
 import com.riskhan.desk_pilot_b.common.security.CurrentUser;
 import com.riskhan.desk_pilot_b.user.dto.AgentOption;
+import com.riskhan.desk_pilot_b.user.dto.AvailabilityRequest;
 import com.riskhan.desk_pilot_b.user.dto.CreateStaffRequest;
 import com.riskhan.desk_pilot_b.user.dto.UpdateStaffRequest;
 import com.riskhan.desk_pilot_b.user.dto.UserGroup;
@@ -48,6 +49,15 @@ public class UserController {
     @PreAuthorize("hasAnyRole('TEAM_LEADER', 'COMPANY_ADMIN')")
     public List<AgentOption> listAgents(@AuthenticationPrincipal CurrentUser user) {
         return userService.listAgents(user.tenantId());
+    }
+
+    /** Agents switch themselves between available and away (FR-11). */
+    @PutMapping("/me/availability")
+    @PreAuthorize("hasRole('AGENT')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setAvailable(
+            @Valid @RequestBody AvailabilityRequest request, @AuthenticationPrincipal CurrentUser user) {
+        userService.setAvailable(user.id(), request.available(), user.tenantId());
     }
 
     @PostMapping

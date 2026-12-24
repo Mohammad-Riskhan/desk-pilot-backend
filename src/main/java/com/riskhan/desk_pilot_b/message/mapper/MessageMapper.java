@@ -2,18 +2,20 @@ package com.riskhan.desk_pilot_b.message.mapper;
 
 import com.riskhan.desk_pilot_b.message.dto.MessageResponse;
 import com.riskhan.desk_pilot_b.message.entity.Message;
+import com.riskhan.desk_pilot_b.user.entity.User;
 import org.springframework.stereotype.Component;
 
 @Component
 public class MessageMapper {
 
     public MessageResponse toResponse(Message message) {
+        User author = message.getAuthor();
         return new MessageResponse(
                 message.getId(),
                 message.getType(),
-                message.getAuthor().getId(),
-                message.getAuthor().getFullName(),
-                message.getAuthor().getRole(),
+                author == null ? null : author.getId(),
+                author == null ? null : author.getFullName(),
+                author == null ? null : author.getRole(),
                 message.getBody(),
                 message.getEventType(),
                 message.getEventValue(),

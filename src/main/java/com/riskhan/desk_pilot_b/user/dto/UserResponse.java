@@ -8,6 +8,8 @@ public record UserResponse(
         String fullName,
         String email,
         Role role,
+        boolean available,
+        UUID tenantId,
         String companyCode,
         String companyName) {
 }

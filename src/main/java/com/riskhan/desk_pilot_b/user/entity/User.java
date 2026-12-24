@@ -42,6 +42,9 @@ public class User {
     @Enumerated(EnumType.STRING)
     private Role role;
 
+    /** Agents who are away get no new tickets automatically. */
+    private boolean available = true;
+
     /** The categories an agent handles. Empty means all of them. */
     @ElementCollection
     @CollectionTable(name = "agent_categories", joinColumns = @JoinColumn(name = "user_id"))

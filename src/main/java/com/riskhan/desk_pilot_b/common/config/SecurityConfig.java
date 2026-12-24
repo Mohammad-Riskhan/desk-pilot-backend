@@ -1,8 +1,7 @@
 package com.riskhan.desk_pilot_b.common.config;
 
 import com.riskhan.desk_pilot_b.common.security.JwtAuthFilter;
-import com.riskhan.desk_pilot_b.common.security.JwtService;
-import com.riskhan.desk_pilot_b.user.repository.UserRepository;
+import com.riskhan.desk_pilot_b.common.security.TokenAuthenticator;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,8 +30,7 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            JwtService jwtService,
-            UserRepository userRepository,
+            TokenAuthenticator authenticator,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors) throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable) // no cookies: the token is sent in a header
@@ -42,12 +40,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/company-signup", "/api/v1/auth/register", "/api/v1/auth/login")
                         .permitAll()
+                        // StompAuthInterceptor checks the token, because browsers cannot send it with the handshake
+                        .requestMatchers("/ws").permitAll()
                         .anyRequest().authenticated())
                 // Pass security errors to GlobalExceptionHandler, so they use the same JSON format
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint((req, res, ex) -> errors.resolveException(req, res, null, ex))
                         .accessDeniedHandler((req, res, ex) -> errors.resolveException(req, res, null, ex)))
-                .addFilterBefore(new JwtAuthFilter(jwtService, userRepository), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new JwtAuthFilter(authenticator), UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 

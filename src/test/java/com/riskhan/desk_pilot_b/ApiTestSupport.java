@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-@TestPropertySource(properties = "app.uploads.dir=target/test-uploads")
+@TestPropertySource(properties = {"app.uploads.dir=target/test-uploads", "app.sla.check-interval=1d"})
 public abstract class ApiTestSupport {
 
     protected static final String PASSWORD = "password123";
@@ -59,6 +59,12 @@ public abstract class ApiTestSupport {
         return read(post(company.adminToken(), "/users", """
                 {"fullName":"%s","email":"%s","password":"%s","role":"%s","categoryIds":[]}
                 """.formatted(email, email, PASSWORD, role)).andExpect(status().isCreated()), "$.id");
+    }
+
+    /** Agents are available by default, so new tickets would be assigned to them. */
+    protected void setAvailable(String agentToken, boolean available) throws Exception {
+        put(agentToken, "/users/me/availability", "{\"available\":" + available + "}")
+                .andExpect(status().isNoContent());
     }
 
     /** Returns the id of the new category. */

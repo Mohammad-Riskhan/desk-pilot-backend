@@ -12,7 +12,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 public interface MessageService {
 
-    /** The whole thread in time order. Customers don't get internal notes. */
+    /** The whole thread in time order. Customers don't get internal notes or escalations. */
     List<MessageResponse> list(UUID ticketId, CurrentUser user);
 
     /**
@@ -24,5 +24,6 @@ public interface MessageService {
     /** Saves the ticket's description as the first message of the thread. */
     void addDescription(Ticket ticket, User author, String description, List<MultipartFile> files);
 
+    /** The actor is null for an event that the system triggered. */
     void addEvent(Ticket ticket, User actor, EventType type, String value);
 }

@@ -1,19 +1,19 @@
 package com.riskhan.desk_pilot_b.ticket.mapper;
 
+import com.riskhan.desk_pilot_b.ticket.dto.SlaInfo;
 import com.riskhan.desk_pilot_b.ticket.dto.TicketActions;
 import com.riskhan.desk_pilot_b.ticket.dto.TicketListItem;
 import com.riskhan.desk_pilot_b.ticket.dto.TicketResponse;
 import com.riskhan.desk_pilot_b.ticket.entity.Ticket;
-import java.util.Locale;
 import org.springframework.stereotype.Component;
 
 @Component
 public class TicketMapper {
 
-    public TicketListItem toListItem(Ticket ticket, String companyCode) {
+    public TicketListItem toListItem(Ticket ticket, String companyCode, boolean withSla) {
         return new TicketListItem(
                 ticket.getId(),
-                companyCode.toUpperCase(Locale.ROOT) + "-" + ticket.getNumber(),
+                ticket.key(companyCode),
                 ticket.getSubject(),
                 ticket.getStatus(),
                 ticket.getPriority(),
@@ -21,12 +21,23 @@ public class TicketMapper {
                 ticket.getCustomer().getFullName(),
                 ticket.getAssignee() == null ? null : ticket.getAssignee().getFullName(),
                 ticket.getCreatedAt(),
-                ticket.getUpdatedAt());
+                ticket.getUpdatedAt(),
+                withSla ? toSlaInfo(ticket) : null);
     }
 
-    public TicketResponse toResponse(Ticket ticket, String companyCode, TicketActions actions) {
+    private static SlaInfo toSlaInfo(Ticket ticket) {
+        return new SlaInfo(
+                ticket.getFirstResponseDueAt(),
+                ticket.getFirstRespondedAt(),
+                ticket.getResolutionDueAt(),
+                ticket.getResolvedAt(),
+                !ticket.isTimerRunning(),
+                ticket.getEscalatedAt() != null);
+    }
+
+    public TicketResponse toResponse(Ticket ticket, String companyCode, boolean withSla, TicketActions actions) {
         return new TicketResponse(
-                toListItem(ticket, companyCode),
+                toListItem(ticket, companyCode, withSla),
                 ticket.getAssignee() == null ? null : ticket.getAssignee().getId(),
                 actions);
     }

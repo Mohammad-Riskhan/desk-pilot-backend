@@ -2,6 +2,7 @@ package com.riskhan.desk_pilot_b.ticket.repository;
 
 import com.riskhan.desk_pilot_b.ticket.entity.Ticket;
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -22,6 +23,15 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID>, JpaSpecif
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from Ticket t where t.id = :id and t.tenantId = :tenantId")
     Optional<Ticket> findForUpdate(UUID id, UUID tenantId);
+
+    /** For the SLA job only: it works for every company. */
+    @Query("select t.id from Ticket t where t.pausedAt is null order by t.createdAt")
+    List<UUID> findIdsWithRunningTimer();
+
+    /** For the SLA job only. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Ticket t where t.id = :id")
+    Optional<Ticket> findForSlaCheck(UUID id);
 
     @Override
     @EntityGraph(attributePaths = {"category", "customer", "assignee"})

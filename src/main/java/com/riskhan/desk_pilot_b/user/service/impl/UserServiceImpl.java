@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -84,8 +85,27 @@ public class UserServiceImpl implements UserService {
     @Override
     public List<AgentOption> listAgents(UUID tenantId) {
         return userRepository.findByTenantIdAndRoleOrderByFullName(tenantId, Role.AGENT).stream()
-                .map(user -> new AgentOption(user.getId(), user.getFullName()))
+                .map(user -> new AgentOption(user.getId(), user.getFullName(), user.isAvailable()))
                 .toList();
+    }
+
+    @Override
+    public Optional<User> findAgentForNewTicket(UUID tenantId, UUID categoryId) {
+        return userRepository.findAgentsForNewTicket(tenantId, categoryId, Limit.of(1)).stream().findFirst();
+    }
+
+    @Override
+    public List<User> getEscalationContacts(UUID tenantId) {
+        List<User> leaders = userRepository.findByTenantIdAndRoleOrderByFullName(tenantId, Role.TEAM_LEADER);
+        return leaders.isEmpty()
+                ? userRepository.findByTenantIdAndRoleOrderByFullName(tenantId, Role.COMPANY_ADMIN)
+                : leaders;
+    }
+
+    @Override
+    @Transactional
+    public void setAvailable(UUID id, boolean available, UUID tenantId) {
+        getById(id, tenantId).setAvailable(available);
     }
 
     @Override

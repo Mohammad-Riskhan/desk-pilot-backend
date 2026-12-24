@@ -32,6 +32,7 @@ class TicketApiTests extends ApiTestSupport {
         customer = newCustomerToken(company, "customer@test.lk");
         agentId = newStaff(company, "agent@test.lk", "AGENT");
         agent = loginToken(company, "agent@test.lk");
+        setAvailable(agent, false); // these tests assign tickets by hand
         newStaff(company, "leader@test.lk", "TEAM_LEADER");
         leader = loginToken(company, "leader@test.lk");
     }
@@ -121,6 +122,7 @@ class TicketApiTests extends ApiTestSupport {
     void agentsWorkOnlyOnTheirOwnTickets() throws Exception {
         newStaff(company, "other@test.lk", "AGENT");
         String other = loginToken(company, "other@test.lk");
+        setAvailable(other, false);
         String id = ticketId(create(customer, "Broken phone"));
 
         reply(agent, id, "Hi", false).andExpect(status().isForbidden());

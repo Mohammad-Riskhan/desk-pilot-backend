@@ -1,6 +1,8 @@
 package com.riskhan.desk_pilot_b.message.service.impl;
 
 import com.riskhan.desk_pilot_b.attachment.service.AttachmentService;
+import com.riskhan.desk_pilot_b.common.realtime.RealtimePublisher;
+import com.riskhan.desk_pilot_b.common.realtime.Topics;
 import com.riskhan.desk_pilot_b.common.security.CurrentUser;
 import com.riskhan.desk_pilot_b.message.dto.MessageRequest;
 import com.riskhan.desk_pilot_b.message.dto.MessageResponse;
@@ -10,6 +12,8 @@ import com.riskhan.desk_pilot_b.message.entity.MessageType;
 import com.riskhan.desk_pilot_b.message.mapper.MessageMapper;
 import com.riskhan.desk_pilot_b.message.repository.MessageRepository;
 import com.riskhan.desk_pilot_b.message.service.MessageService;
+import com.riskhan.desk_pilot_b.notification.entity.NotificationType;
+import com.riskhan.desk_pilot_b.notification.service.NotificationService;
 import com.riskhan.desk_pilot_b.ticket.dto.TicketActions;
 import com.riskhan.desk_pilot_b.ticket.entity.Ticket;
 import com.riskhan.desk_pilot_b.ticket.entity.TicketStatus;
@@ -37,15 +41,19 @@ public class MessageServiceImpl implements MessageService {
     private final AttachmentService attachmentService;
     private final TicketAccess ticketAccess;
     private final UserService userService;
+    private final NotificationService notificationService;
+    private final RealtimePublisher realtime;
 
     @Override
     public List<MessageResponse> list(UUID ticketId, CurrentUser user) {
         ticketAccess.getVisible(ticketId, user);
-        Set<MessageType> types = user.role() == Role.CUSTOMER
+        boolean customer = user.role() == Role.CUSTOMER;
+        Set<MessageType> types = customer
                 ? EnumSet.of(MessageType.PUBLIC, MessageType.EVENT)
                 : EnumSet.allOf(MessageType.class);
         return messageRepository
                 .findByTicketIdAndTenantIdAndTypeInOrderBySeq(ticketId, user.tenantId(), types).stream()
+                .filter(message -> !customer || message.getEventType() != EventType.ESCALATED)
                 .map(messageMapper::toResponse)
                 .toList();
     }
@@ -63,8 +71,14 @@ public class MessageServiceImpl implements MessageService {
         Message message = save(ticket, author, type, request.body(), files);
         if (type == MessageType.PUBLIC) {
             ticket.touch();
+            if (author.getRole() != Role.CUSTOMER) {
+                ticket.markFirstResponse();
+                notificationService.add(ticket.getCustomer(), NotificationType.REPLY, ticket);
+            } else if (ticket.getAssignee() != null) {
+                notificationService.add(ticket.getAssignee(), NotificationType.REPLY, ticket);
+            }
             if (replyStartsWork(ticket, author)) {
-                ticket.setStatus(TicketStatus.IN_PROGRESS);
+                ticket.moveTo(TicketStatus.IN_PROGRESS);
                 addEvent(ticket, author, EventType.STATUS_CHANGED, TicketStatus.IN_PROGRESS.name());
             }
         }
@@ -84,6 +98,7 @@ public class MessageServiceImpl implements MessageService {
         event.setEventType(type);
         event.setEventValue(value);
         messageRepository.save(event);
+        publishChange(ticket, type != EventType.ESCALATED);
     }
 
     private static boolean replyStartsWork(Ticket ticket, User author) {
@@ -99,7 +114,16 @@ public class MessageServiceImpl implements MessageService {
         message.setBody(body.trim());
         messageRepository.save(message);
         attachmentService.store(message, files);
+        publishChange(ticket, type != MessageType.NOTE);
         return message;
+    }
+
+    /** Every change to a ticket adds to its thread, so this is the one place that announces changes. */
+    private void publishChange(Ticket ticket, boolean customerSeesIt) {
+        realtime.ticketChanged(Topics.staff(ticket.getTenantId()), ticket.getId());
+        if (customerSeesIt) {
+            realtime.ticketChanged(Topics.user(ticket.getCustomer().getId()), ticket.getId());
+        }
     }
 
     private static Message newMessage(Ticket ticket, User author, MessageType type) {

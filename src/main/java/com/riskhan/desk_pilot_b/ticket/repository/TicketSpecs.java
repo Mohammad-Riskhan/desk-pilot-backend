@@ -3,6 +3,7 @@ package com.riskhan.desk_pilot_b.ticket.repository;
 import com.riskhan.desk_pilot_b.ticket.entity.Priority;
 import com.riskhan.desk_pilot_b.ticket.entity.Ticket;
 import com.riskhan.desk_pilot_b.ticket.entity.TicketStatus;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -41,6 +42,10 @@ public final class TicketSpecs {
         };
     }
 
+    public static Specification<Ticket> escalated() {
+        return (ticket, query, cb) -> cb.isNotNull(ticket.get("escalatedAt"));
+    }
+
     /** Matches part of the subject or the whole ticket number. An empty text matches every ticket. */
     public static Specification<Ticket> matching(String search) {
         String text = search.trim().toLowerCase(Locale.ROOT);
@@ -53,7 +58,7 @@ public final class TicketSpecs {
         };
     }
 
-    /** Most urgent first, then the longest waiting. */
+    /** Most urgent first, then the least time left before the next SLA deadline (FR-14). */
     public static Specification<Ticket> queueOrder() {
         return (ticket, query, cb) -> {
             // The same filters are used to count tickets, and a count cannot be sorted
@@ -63,7 +68,10 @@ public final class TicketSpecs {
                         .when(Priority.HIGH, 1)
                         .when(Priority.MEDIUM, 2)
                         .otherwise(3);
-                query.orderBy(cb.asc(rank), cb.asc(ticket.get("createdAt")), cb.asc(ticket.get("number")));
+                var deadline = cb.<Instant>selectCase()
+                        .when(cb.isNull(ticket.get("firstRespondedAt")), ticket.<Instant>get("firstResponseDueAt"))
+                        .otherwise(ticket.<Instant>get("resolutionDueAt"));
+                query.orderBy(cb.asc(rank), cb.asc(deadline), cb.asc(ticket.get("number")));
             }
             return cb.conjunction();
         };

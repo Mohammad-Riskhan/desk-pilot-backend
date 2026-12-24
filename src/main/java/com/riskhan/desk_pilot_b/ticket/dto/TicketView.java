@@ -5,5 +5,6 @@ public enum TicketView {
     MINE,
     UNASSIGNED,
     OPEN,
+    ESCALATED,
     FINISHED
 }

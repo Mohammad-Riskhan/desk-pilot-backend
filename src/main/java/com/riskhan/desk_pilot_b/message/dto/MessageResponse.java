@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/** The author is null for events that the system triggered. */
 public record MessageResponse(
         UUID id,
         MessageType type,

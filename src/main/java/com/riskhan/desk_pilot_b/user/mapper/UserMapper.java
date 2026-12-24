@@ -22,6 +22,8 @@ public class UserMapper {
                 user.getFullName(),
                 user.getEmail(),
                 user.getRole(),
+                user.isAvailable(),
+                user.getTenantId(),
                 tenant.getCode(),
                 tenant.getName());
     }

@@ -7,6 +7,9 @@ import com.riskhan.desk_pilot_b.common.exception.BusinessRuleException;
 import com.riskhan.desk_pilot_b.common.security.CurrentUser;
 import com.riskhan.desk_pilot_b.message.entity.EventType;
 import com.riskhan.desk_pilot_b.message.service.MessageService;
+import com.riskhan.desk_pilot_b.notification.entity.NotificationType;
+import com.riskhan.desk_pilot_b.notification.service.NotificationService;
+import com.riskhan.desk_pilot_b.sla.service.SlaService;
 import com.riskhan.desk_pilot_b.tenant.service.TenantService;
 import com.riskhan.desk_pilot_b.ticket.dto.CreateTicketRequest;
 import com.riskhan.desk_pilot_b.ticket.dto.TicketListItem;
@@ -50,6 +53,8 @@ public class TicketServiceImpl implements TicketService {
     private final CategoryService categoryService;
     private final TenantService tenantService;
     private final UserService userService;
+    private final SlaService slaService;
+    private final NotificationService notificationService;
 
     @Override
     public PageResponse<TicketListItem> list(TicketView view, String search, int page, CurrentUser user) {
@@ -70,6 +75,8 @@ public class TicketServiceImpl implements TicketService {
                 filter = filter.and(TicketSpecs.assignedTo(user.id()));
             } else if (view == TicketView.UNASSIGNED) {
                 filter = filter.and(TicketSpecs.unassigned());
+            } else if (view == TicketView.ESCALATED) {
+                filter = filter.and(TicketSpecs.escalated());
             }
             if (finished) {
                 pageable = PageRequest.of(page, PAGE_SIZE, LATEST_FIRST);
@@ -80,7 +87,8 @@ public class TicketServiceImpl implements TicketService {
 
         String companyCode = companyCode(user);
         return PageResponse.of(
-                ticketRepository.findAll(filter, pageable), ticket -> ticketMapper.toListItem(ticket, companyCode));
+                ticketRepository.findAll(filter, pageable), ticket ->
+                        ticketMapper.toListItem(ticket, companyCode, user.role() != Role.CUSTOMER));
     }
 
     @Override
@@ -102,9 +110,13 @@ public class TicketServiceImpl implements TicketService {
         ticket.setCustomer(author.getRole() == Role.CUSTOMER
                 ? author
                 : userService.getCustomerByEmail(request.customerEmail(), user.tenantId()));
+        slaService.setDeadlines(ticket);
+        // Also makes simultaneous new tickets wait for each other, so auto-assignment counts correctly
         ticket.setNumber(tenantService.nextTicketNumber(user.tenantId()));
         ticketRepository.save(ticket);
         messageService.addDescription(ticket, author, request.description(), files);
+        userService.findAgentForNewTicket(user.tenantId(), category.getId())
+                .ifPresent(agent -> setAssignee(ticket, agent, null));
         return toResponse(ticket, user);
     }
 
@@ -116,7 +128,7 @@ public class TicketServiceImpl implements TicketService {
             throw new BusinessRuleException(
                     "STATUS_NOT_ALLOWED", "The status cannot change from " + ticket.getStatus() + " to " + status);
         }
-        ticket.setStatus(status);
+        ticket.moveTo(status);
         ticket.touch();
         messageService.addEvent(ticket, actor(user), EventType.STATUS_CHANGED, status.name());
         return toResponse(ticket, user);
@@ -129,6 +141,7 @@ public class TicketServiceImpl implements TicketService {
         requireAllowed(ticketAccess.actions(ticket, user).changePriority());
         if (ticket.getPriority() != priority) {
             ticket.setPriority(priority);
+            slaService.setDeadlines(ticket);
             ticket.touch();
             messageService.addEvent(ticket, actor(user), EventType.PRIORITY_CHANGED, priority.name());
         }
@@ -140,7 +153,8 @@ public class TicketServiceImpl implements TicketService {
     public TicketResponse take(UUID id, CurrentUser user) {
         Ticket ticket = ticketAccess.getForUpdate(id, user);
         requireAllowed(ticketAccess.actions(ticket, user).take());
-        setAssignee(ticket, actor(user), user);
+        User agent = actor(user);
+        setAssignee(ticket, agent, agent);
         return toResponse(ticket, user);
     }
 
@@ -150,18 +164,22 @@ public class TicketServiceImpl implements TicketService {
         Ticket ticket = ticketAccess.getForUpdate(id, user);
         requireAllowed(ticketAccess.actions(ticket, user).assign());
         if (!ticket.isAssignedTo(agentId)) {
-            setAssignee(ticket, userService.getAgent(agentId, user.tenantId()), user);
+            setAssignee(ticket, userService.getAgent(agentId, user.tenantId()), actor(user));
         }
         return toResponse(ticket, user);
     }
 
-    private void setAssignee(Ticket ticket, User agent, CurrentUser user) {
+    /** The actor is null when the system assigns the ticket. */
+    private void setAssignee(Ticket ticket, User agent, User actor) {
         ticket.setAssignee(agent);
         if (ticket.getStatus() == TicketStatus.NEW) {
-            ticket.setStatus(TicketStatus.OPEN);
+            ticket.moveTo(TicketStatus.OPEN);
         }
         ticket.touch();
-        messageService.addEvent(ticket, actor(user), EventType.ASSIGNED, agent.getFullName());
+        messageService.addEvent(ticket, actor, EventType.ASSIGNED, agent.getFullName());
+        if (agent != actor) {
+            notificationService.add(agent, NotificationType.ASSIGNED, ticket);
+        }
     }
 
     private User actor(CurrentUser user) {
@@ -169,7 +187,8 @@ public class TicketServiceImpl implements TicketService {
     }
 
     private TicketResponse toResponse(Ticket ticket, CurrentUser user) {
-        return ticketMapper.toResponse(ticket, companyCode(user), ticketAccess.actions(ticket, user));
+        return ticketMapper.toResponse(
+                ticket, companyCode(user), user.role() != Role.CUSTOMER, ticketAccess.actions(ticket, user));
     }
 
     private String companyCode(CurrentUser user) {

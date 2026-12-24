@@ -9,6 +9,7 @@ import com.riskhan.desk_pilot_b.common.exception.InvalidCredentialsException;
 import com.riskhan.desk_pilot_b.common.exception.ResourceNotFoundException;
 import com.riskhan.desk_pilot_b.common.security.CurrentUser;
 import com.riskhan.desk_pilot_b.common.security.JwtService;
+import com.riskhan.desk_pilot_b.sla.service.SlaService;
 import com.riskhan.desk_pilot_b.tenant.entity.Tenant;
 import com.riskhan.desk_pilot_b.tenant.service.TenantService;
 import com.riskhan.desk_pilot_b.user.dto.UserResponse;
@@ -26,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthServiceImpl implements AuthService {
 
     private final TenantService tenantService;
+    private final SlaService slaService;
     private final UserService userService;
     private final UserMapper userMapper;
     private final JwtService jwtService;
@@ -34,6 +36,7 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public AuthResponse signUpCompany(CompanySignUpRequest request) {
         Tenant tenant = tenantService.create(request.companyName(), request.companyCode());
+        slaService.createDefaults(tenant.getId());
         User admin = userService.create(
                 tenant.getId(), request.fullName(), request.email(), request.password(), Role.COMPANY_ADMIN);
         return toAuthResponse(admin, tenant);

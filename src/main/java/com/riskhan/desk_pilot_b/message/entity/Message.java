@@ -43,6 +43,7 @@ public class Message {
     @ManyToOne(fetch = FetchType.LAZY)
     private Ticket ticket;
 
+    /** Null for events that the system triggered. */
     @ManyToOne(fetch = FetchType.LAZY)
     private User author;
 
