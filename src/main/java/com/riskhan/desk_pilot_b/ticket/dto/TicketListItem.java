@@ -5,7 +5,8 @@ import com.riskhan.desk_pilot_b.ticket.entity.TicketStatus;
 import java.time.Instant;
 import java.util.UUID;
 
-/** assigneeName is null while the ticket is unassigned. sla is null for customers. */
+/** assigneeName is null while the ticket is unassigned. For customers, sla is null and unhappy is
+ * always false. */
 public record TicketListItem(
         UUID id,
         String key,
@@ -17,5 +18,6 @@ public record TicketListItem(
         String assigneeName,
         Instant createdAt,
         Instant updatedAt,
-        SlaInfo sla) {
+        SlaInfo sla,
+        boolean unhappy) {
 }

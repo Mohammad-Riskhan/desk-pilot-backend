@@ -45,7 +45,10 @@ public record ReportResponse(
             String name, int resolved, Double avgHandlingMinutes, Double avgRating, int slaBreaches) {
     }
 
-    /** Low ratings are 1 or 2 stars. */
-    public record Satisfaction(String name, int ratings, int lowRatings, Double avgRating) {
+    /**
+     * @param lowRatings 1 or 2 stars
+     * @param unhappyTickets created in the period by a customer who sounded angry to the AI
+     */
+    public record Satisfaction(String name, int ratings, int lowRatings, Double avgRating, int unhappyTickets) {
     }
 }

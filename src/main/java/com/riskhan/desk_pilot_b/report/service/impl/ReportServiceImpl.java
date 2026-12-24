@@ -54,6 +54,7 @@ public class ReportServiceImpl implements ReportService {
         List<TicketFact> created = tickets.stream().filter(t -> inPeriod.test(t.createdAt())).toList();
         List<TicketFact> resolved = tickets.stream().filter(t -> inPeriod.test(t.resolvedAt())).toList();
         List<TicketFact> rated = tickets.stream().filter(t -> inPeriod.test(t.ratedAt())).toList();
+        List<TicketFact> unhappy = created.stream().filter(TicketFact::unhappy).toList();
         List<TicketFact> open = tickets.stream().filter(t -> t.resolvedAt() == null).toList();
 
         return new ReportResponse(
@@ -78,8 +79,8 @@ public class ReportServiceImpl implements ReportService {
                                 priority, count(open, t -> t.priority() == priority)))
                         .toList(),
                 agents(resolved, rated),
-                satisfaction(rated, TicketFact::categoryId, TicketFact::categoryName),
-                satisfaction(rated, TicketFact::agentId, TicketFact::agentName));
+                satisfaction(rated, unhappy, TicketFact::categoryId, TicketFact::categoryName),
+                satisfaction(rated, unhappy, TicketFact::agentId, TicketFact::agentName));
     }
 
     private static List<ReportResponse.Day> daily(
@@ -124,15 +125,30 @@ public class ReportServiceImpl implements ReportService {
 
     /** The unhappiest first. */
     private static List<ReportResponse.Satisfaction> satisfaction(
-            List<TicketFact> rated, Function<TicketFact, UUID> id, Function<TicketFact, String> name) {
-        return groupBy(rated, id).values().stream()
-                .map(group -> new ReportResponse.Satisfaction(
-                        name.apply(group.get(0)),
-                        group.size(),
-                        count(group, t -> t.stars() <= LOW_RATING),
-                        average(group, TicketFact::stars)))
-                .sorted(Comparator.comparingInt(ReportResponse.Satisfaction::lowRatings).reversed()
-                        .thenComparing(ReportResponse.Satisfaction::avgRating)
+            List<TicketFact> rated,
+            List<TicketFact> unhappy,
+            Function<TicketFact, UUID> id,
+            Function<TicketFact, String> name) {
+        Map<UUID, List<TicketFact>> ratedGroups = groupBy(rated, id);
+        Map<UUID, List<TicketFact>> unhappyGroups = groupBy(unhappy, id);
+        return Stream.concat(ratedGroups.keySet().stream(), unhappyGroups.keySet().stream())
+                .distinct()
+                .map(key -> {
+                    List<TicketFact> ratings = ratedGroups.getOrDefault(key, List.of());
+                    List<TicketFact> unhappyTickets = unhappyGroups.getOrDefault(key, List.of());
+                    return new ReportResponse.Satisfaction(
+                            name.apply((ratings.isEmpty() ? unhappyTickets : ratings).get(0)),
+                            ratings.size(),
+                            count(ratings, t -> t.stars() <= LOW_RATING),
+                            average(ratings, TicketFact::stars),
+                            unhappyTickets.size());
+                })
+                .sorted(Comparator.comparingInt(
+                                (ReportResponse.Satisfaction group) -> group.lowRatings() + group.unhappyTickets())
+                        .reversed()
+                        .thenComparing(
+                                ReportResponse.Satisfaction::avgRating,
+                                Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(ReportResponse.Satisfaction::name))
                 .toList();
     }

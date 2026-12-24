@@ -8,6 +8,8 @@ public enum AuditAction {
     TICKET_STATUS_CHANGED,
     /** The ticket's key, and priorities */
     TICKET_PRIORITY_CHANGED,
+    /** The ticket's key, and category names */
+    TICKET_CATEGORY_CHANGED,
     /** The ticket's key, and agent names */
     TICKET_ASSIGNED,
     /** The ticket's key, and priorities */

@@ -50,6 +50,8 @@ public class TicketAccess {
                 open && manager,
                 open && handles,
                 customer && ticket.getStatus() == RESOLVED,
+                open && handles,
+                !customer,
                 customer ? customerStatuses(ticket) : handles ? staffStatuses(ticket) : Set.of());
     }
 

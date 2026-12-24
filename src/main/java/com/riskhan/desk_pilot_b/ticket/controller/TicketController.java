@@ -7,6 +7,7 @@ import com.riskhan.desk_pilot_b.ticket.dto.AssigneeRequest;
 import com.riskhan.desk_pilot_b.ticket.dto.CreateTicketRequest;
 import com.riskhan.desk_pilot_b.ticket.dto.PriorityRequest;
 import com.riskhan.desk_pilot_b.ticket.dto.StatusRequest;
+import com.riskhan.desk_pilot_b.ticket.dto.SuggestionRequest;
 import com.riskhan.desk_pilot_b.ticket.dto.TicketListItem;
 import com.riskhan.desk_pilot_b.ticket.dto.TicketResponse;
 import com.riskhan.desk_pilot_b.ticket.dto.TicketView;
@@ -89,6 +90,14 @@ public class TicketController {
             @Valid @RequestBody AssigneeRequest request,
             @AuthenticationPrincipal CurrentUser user) {
         return ticketService.assign(id, request.agentId(), user);
+    }
+
+    @PostMapping("/{id}/suggestion")
+    public TicketResponse decideSuggestion(
+            @PathVariable UUID id,
+            @Valid @RequestBody SuggestionRequest request,
+            @AuthenticationPrincipal CurrentUser user) {
+        return ticketService.decideSuggestion(id, request.accept(), user);
     }
 
     @PostMapping("/{id}/rating")

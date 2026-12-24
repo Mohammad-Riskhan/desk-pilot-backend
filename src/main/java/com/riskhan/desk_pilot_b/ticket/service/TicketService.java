@@ -34,4 +34,14 @@ public interface TicketService {
 
     /** The customer rates a resolved ticket, which also closes it. */
     TicketResponse rate(UUID id, RatingDto rating, CurrentUser user);
+
+    /**
+     * Keeps the result of the AI triage for staff. It changes nothing else.
+     *
+     * @param categoryId null if no category fits
+     */
+    void saveTriage(UUID id, UUID tenantId, UUID categoryId, Priority priority, boolean unhappy);
+
+    /** Changes the ticket to the AI suggestion, or just removes the suggestion. */
+    TicketResponse decideSuggestion(UUID id, boolean accept, CurrentUser user);
 }

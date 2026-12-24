@@ -16,7 +16,7 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface TicketRepository extends JpaRepository<Ticket, UUID>, JpaSpecificationExecutor<Ticket> {
 
-    @EntityGraph(attributePaths = {"category", "customer", "assignee"})
+    @EntityGraph(attributePaths = {"category", "customer", "assignee", "suggestedCategory"})
     Optional<Ticket> findByIdAndTenantId(UUID id, UUID tenantId);
 
     /** Makes changes to one ticket wait for each other, so two agents cannot take it together. */

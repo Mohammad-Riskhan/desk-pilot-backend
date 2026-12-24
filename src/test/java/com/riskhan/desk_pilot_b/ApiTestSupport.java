@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-@TestPropertySource(properties = {"app.uploads.dir=target/test-uploads", "app.sla.check-interval=1d"})
+@TestPropertySource(properties = {"app.uploads.dir=target/test-uploads", "app.sla.check-interval=1d", "app.ai.api-key="})
 public abstract class ApiTestSupport {
 
     protected static final String PASSWORD = "password123";

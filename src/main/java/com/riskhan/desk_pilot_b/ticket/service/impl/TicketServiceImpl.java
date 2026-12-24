@@ -4,6 +4,8 @@ import com.riskhan.desk_pilot_b.category.entity.Category;
 import com.riskhan.desk_pilot_b.category.service.CategoryService;
 import com.riskhan.desk_pilot_b.common.dto.PageResponse;
 import com.riskhan.desk_pilot_b.common.exception.BusinessRuleException;
+import com.riskhan.desk_pilot_b.common.realtime.RealtimePublisher;
+import com.riskhan.desk_pilot_b.common.realtime.Topics;
 import com.riskhan.desk_pilot_b.common.security.CurrentUser;
 import com.riskhan.desk_pilot_b.message.entity.EventType;
 import com.riskhan.desk_pilot_b.message.service.MessageService;
@@ -24,6 +26,7 @@ import com.riskhan.desk_pilot_b.ticket.mapper.TicketMapper;
 import com.riskhan.desk_pilot_b.ticket.repository.TicketRepository;
 import com.riskhan.desk_pilot_b.ticket.repository.TicketSpecs;
 import com.riskhan.desk_pilot_b.ticket.service.TicketAccess;
+import com.riskhan.desk_pilot_b.ticket.service.TicketCreated;
 import com.riskhan.desk_pilot_b.ticket.service.TicketService;
 import com.riskhan.desk_pilot_b.user.entity.Role;
 import com.riskhan.desk_pilot_b.user.entity.User;
@@ -31,6 +34,7 @@ import com.riskhan.desk_pilot_b.user.service.UserService;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -58,6 +62,8 @@ public class TicketServiceImpl implements TicketService {
     private final SlaService slaService;
     private final NotificationService notificationService;
     private final RatingService ratingService;
+    private final RealtimePublisher realtime;
+    private final ApplicationEventPublisher events;
 
     @Override
     public PageResponse<TicketListItem> list(TicketView view, String search, int page, CurrentUser user) {
@@ -120,6 +126,8 @@ public class TicketServiceImpl implements TicketService {
         messageService.addDescription(ticket, author, request.description(), files);
         userService.findAgentForNewTicket(user.tenantId(), category.getId())
                 .ifPresent(agent -> setAssignee(ticket, agent, null));
+        events.publishEvent(new TicketCreated(
+                user.tenantId(), ticket.getId(), ticket.getSubject(), request.description()));
         return toResponse(ticket, user);
     }
 
@@ -140,13 +148,7 @@ public class TicketServiceImpl implements TicketService {
     public TicketResponse changePriority(UUID id, Priority priority, CurrentUser user) {
         Ticket ticket = ticketAccess.getForUpdate(id, user);
         requireAllowed(ticketAccess.actions(ticket, user).changePriority());
-        if (ticket.getPriority() != priority) {
-            Priority before = ticket.getPriority();
-            ticket.setPriority(priority);
-            slaService.setDeadlines(ticket);
-            ticket.touch();
-            messageService.addEvent(ticket, actor(user), EventType.PRIORITY_CHANGED, before.name(), priority.name());
-        }
+        setPriority(ticket, priority, user);
         return toResponse(ticket, user);
     }
 
@@ -179,6 +181,54 @@ public class TicketServiceImpl implements TicketService {
         ratingService.add(ticket, rating);
         moveTo(ticket, TicketStatus.CLOSED, user);
         return toResponse(ticket, user);
+    }
+
+    @Override
+    @Transactional
+    public void saveTriage(UUID id, UUID tenantId, UUID categoryId, Priority priority, boolean unhappy) {
+        ticketRepository.findForUpdate(id, tenantId).ifPresent(ticket -> {
+            ticket.setSuggestedCategory(categoryId == null ? null : categoryService.getById(categoryId, tenantId));
+            ticket.setSuggestedPriority(priority);
+            ticket.setUnhappy(unhappy);
+            realtime.ticketChanged(Topics.staff(tenantId), id);
+        });
+    }
+
+    @Override
+    @Transactional
+    public TicketResponse decideSuggestion(UUID id, boolean accept, CurrentUser user) {
+        Ticket ticket = ticketAccess.getForUpdate(id, user);
+        requireAllowed(ticketAccess.actions(ticket, user).changePriority());
+        if (accept && ticket.getSuggestedCategory() != null) {
+            setCategory(ticket, ticket.getSuggestedCategory(), user);
+        }
+        if (accept && ticket.getSuggestedPriority() != null) {
+            setPriority(ticket, ticket.getSuggestedPriority(), user);
+        }
+        ticket.setSuggestedCategory(null);
+        ticket.setSuggestedPriority(null);
+        realtime.ticketChanged(Topics.staff(user.tenantId()), id);
+        return toResponse(ticket, user);
+    }
+
+    private void setCategory(Ticket ticket, Category category, CurrentUser user) {
+        Category before = ticket.getCategory();
+        if (!before.getId().equals(category.getId())) {
+            ticket.setCategory(category);
+            ticket.touch();
+            messageService.addEvent(
+                    ticket, actor(user), EventType.CATEGORY_CHANGED, before.getName(), category.getName());
+        }
+    }
+
+    private void setPriority(Ticket ticket, Priority priority, CurrentUser user) {
+        Priority before = ticket.getPriority();
+        if (before != priority) {
+            ticket.setPriority(priority);
+            slaService.setDeadlines(ticket);
+            ticket.touch();
+            messageService.addEvent(ticket, actor(user), EventType.PRIORITY_CHANGED, before.name(), priority.name());
+        }
     }
 
     private void moveTo(Ticket ticket, TicketStatus status, CurrentUser user) {

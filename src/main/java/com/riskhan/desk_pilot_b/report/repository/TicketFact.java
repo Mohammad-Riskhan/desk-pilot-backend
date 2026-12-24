@@ -21,7 +21,8 @@ public record TicketFact(
         Instant resolvedAt,
         long pausedSeconds,
         Integer stars,
-        Instant ratedAt) {
+        Instant ratedAt,
+        boolean unhappy) {
 
     public double firstResponseMinutes() {
         return minutes(Duration.between(createdAt, firstRespondedAt));

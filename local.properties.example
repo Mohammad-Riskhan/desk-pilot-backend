@@ -4,3 +4,5 @@ DB_USERNAME=postgres
 DB_PASSWORD=
 # Any random text of at least 32 characters
 JWT_SECRET=
+# Optional. Without it, only the AI features are unavailable.
+CLAUDE_API_KEY=

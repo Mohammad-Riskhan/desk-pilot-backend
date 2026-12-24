@@ -14,7 +14,7 @@ public interface ReportRepository extends Repository<Ticket, UUID> {
             select new com.riskhan.desk_pilot_b.report.repository.TicketFact(
                 t.status, t.priority, c.id, c.name, a.id, a.fullName,
                 t.createdAt, t.firstResponseDueAt, t.firstRespondedAt, t.resolutionDueAt, t.resolvedAt,
-                t.pausedSeconds, r.stars, r.createdAt)
+                t.pausedSeconds, r.stars, r.createdAt, t.unhappy)
             from Ticket t
             join t.category c
             left join t.assignee a

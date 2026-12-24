@@ -75,6 +75,16 @@ public class Ticket {
     /** Set once, when the first deadline is missed. */
     private Instant escalatedAt;
 
+    /** From the AI triage. Both are null when there is nothing to suggest, or after staff decided. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Category suggestedCategory;
+
+    @Enumerated(EnumType.STRING)
+    private Priority suggestedPriority;
+
+    /** The AI found that the customer sounds angry. Only staff see it. */
+    private boolean unhappy;
+
     /** The readable number, for example ACME-1042. */
     public String key(String companyCode) {
         return companyCode.toUpperCase(Locale.ROOT) + "-" + number;
