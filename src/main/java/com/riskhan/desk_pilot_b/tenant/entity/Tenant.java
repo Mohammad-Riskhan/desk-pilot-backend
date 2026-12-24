@@ -27,6 +27,9 @@ public class Tenant {
     /** Short unique code that users type at login. Always lower case. */
     private String code;
 
+    /** Admins can turn all AI features off. */
+    private boolean aiEnabled = true;
+
     @CreationTimestamp
     private Instant createdAt;
 }

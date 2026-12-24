@@ -29,5 +29,9 @@ public enum AuditAction {
     /** The category's name, and priorities */
     CATEGORY_PRIORITY_CHANGED,
     /** The priority, and "first response / resolution" in minutes */
-    SLA_TARGET_CHANGED
+    SLA_TARGET_CHANGED,
+    /** The company's new name, and names */
+    COMPANY_RENAMED,
+    /** The company's name, and true or false */
+    AI_SWITCHED
 }

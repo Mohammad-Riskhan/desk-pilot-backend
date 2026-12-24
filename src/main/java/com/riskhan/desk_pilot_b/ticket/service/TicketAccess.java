@@ -7,6 +7,7 @@ import static com.riskhan.desk_pilot_b.ticket.entity.TicketStatus.WAITING_ON_CUS
 
 import com.riskhan.desk_pilot_b.common.exception.ResourceNotFoundException;
 import com.riskhan.desk_pilot_b.common.security.CurrentUser;
+import com.riskhan.desk_pilot_b.tenant.service.TenantService;
 import com.riskhan.desk_pilot_b.ticket.dto.TicketActions;
 import com.riskhan.desk_pilot_b.ticket.entity.Ticket;
 import com.riskhan.desk_pilot_b.ticket.entity.TicketStatus;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Component;
 public class TicketAccess {
 
     private final TicketRepository ticketRepository;
+    private final TenantService tenantService;
 
     /** Answers "not found" for a ticket the user may not see, so its existence isn't revealed. */
     public Ticket getVisible(UUID ticketId, CurrentUser user) {
@@ -43,6 +45,7 @@ public class TicketAccess {
         boolean customer = user.role() == Role.CUSTOMER;
         boolean manager = isManager(user);
         boolean handles = manager || (user.role() == Role.AGENT && ticket.isAssignedTo(user.id()));
+        boolean ai = !customer && tenantService.getById(user.tenantId()).isAiEnabled();
         return new TicketActions(
                 open && (customer || handles),
                 open && !customer,
@@ -50,8 +53,8 @@ public class TicketAccess {
                 open && manager,
                 open && handles,
                 customer && ticket.getStatus() == RESOLVED,
-                open && handles,
-                !customer,
+                ai && open && handles,
+                ai,
                 customer ? customerStatuses(ticket) : handles ? staffStatuses(ticket) : Set.of());
     }
 

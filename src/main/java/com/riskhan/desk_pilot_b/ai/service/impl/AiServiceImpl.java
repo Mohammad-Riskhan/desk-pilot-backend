@@ -11,6 +11,7 @@ import com.riskhan.desk_pilot_b.common.security.CurrentUser;
 import com.riskhan.desk_pilot_b.message.dto.MessageResponse;
 import com.riskhan.desk_pilot_b.message.entity.MessageType;
 import com.riskhan.desk_pilot_b.message.service.MessageService;
+import com.riskhan.desk_pilot_b.tenant.service.TenantService;
 import com.riskhan.desk_pilot_b.ticket.entity.Ticket;
 import com.riskhan.desk_pilot_b.ticket.service.TicketAccess;
 import com.riskhan.desk_pilot_b.ticket.service.TicketCreated;
@@ -62,9 +63,13 @@ public class AiServiceImpl implements AiService {
     private final TicketService ticketService;
     private final MessageService messageService;
     private final CategoryService categoryService;
+    private final TenantService tenantService;
 
     @Override
     public void triage(TicketCreated ticket) {
+        if (!tenantService.getById(ticket.tenantId()).isAiEnabled()) {
+            return;
+        }
         List<CategoryResponse> categories = categoryService.list(ticket.tenantId());
         TriageAnswer answer = aiClient.ask(
                 TRIAGE + DATA_ONLY,
