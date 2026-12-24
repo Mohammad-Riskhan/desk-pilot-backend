@@ -55,8 +55,9 @@ public class SlaChecker {
     /** The deadlines stay the same: a shorter target for the higher priority would be missed at once. */
     private void escalate(Ticket ticket, Instant now) {
         ticket.setEscalatedAt(now);
-        ticket.setPriority(oneLevelUp(ticket.getPriority()));
-        messageService.addEvent(ticket, null, EventType.ESCALATED, ticket.getPriority().name());
+        Priority before = ticket.getPriority();
+        ticket.setPriority(oneLevelUp(before));
+        messageService.addEvent(ticket, null, EventType.ESCALATED, before.name(), ticket.getPriority().name());
 
         Set<User> recipients = new LinkedHashSet<>(userService.getEscalationContacts(ticket.getTenantId()));
         if (ticket.getAssignee() != null) {

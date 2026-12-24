@@ -31,6 +31,6 @@ public class SlaTargetController {
     @PutMapping
     public List<SlaTargetDto> update(
             @Valid @RequestBody SlaTargetsRequest request, @AuthenticationPrincipal CurrentUser user) {
-        return slaService.update(request.targets(), user.tenantId());
+        return slaService.update(request.targets(), user);
     }
 }

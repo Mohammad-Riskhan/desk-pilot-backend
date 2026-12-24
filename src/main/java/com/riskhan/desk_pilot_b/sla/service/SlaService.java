@@ -1,5 +1,6 @@
 package com.riskhan.desk_pilot_b.sla.service;
 
+import com.riskhan.desk_pilot_b.common.security.CurrentUser;
 import com.riskhan.desk_pilot_b.sla.dto.SlaTargetDto;
 import com.riskhan.desk_pilot_b.ticket.entity.Ticket;
 import java.util.List;
@@ -14,7 +15,7 @@ public interface SlaService {
     List<SlaTargetDto> list(UUID tenantId);
 
     /** Existing tickets keep their deadlines. */
-    List<SlaTargetDto> update(List<SlaTargetDto> targets, UUID tenantId);
+    List<SlaTargetDto> update(List<SlaTargetDto> targets, CurrentUser user);
 
     /** Sets the ticket's deadlines from the target of its current priority. */
     void setDeadlines(Ticket ticket);

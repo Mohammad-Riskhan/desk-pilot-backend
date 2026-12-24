@@ -10,5 +10,6 @@ public record TicketActions(
         boolean take,
         boolean assign,
         boolean changePriority,
+        boolean rate,
         Set<TicketStatus> statuses) {
 }

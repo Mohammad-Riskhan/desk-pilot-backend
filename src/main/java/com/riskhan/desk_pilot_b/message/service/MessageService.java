@@ -24,6 +24,11 @@ public interface MessageService {
     /** Saves the ticket's description as the first message of the thread. */
     void addDescription(Ticket ticket, User author, String description, List<MultipartFile> files);
 
-    /** The actor is null for an event that the system triggered. */
-    void addEvent(Ticket ticket, User actor, EventType type, String value);
+    /**
+     * Adds a ticket change to the thread and to the audit log.
+     *
+     * @param actor null for an event that the system triggered
+     * @param before null if there was no value, for example no agent
+     */
+    void addEvent(Ticket ticket, User actor, EventType type, String before, String after);
 }

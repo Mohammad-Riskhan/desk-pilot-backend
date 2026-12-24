@@ -1,5 +1,7 @@
 package com.riskhan.desk_pilot_b.category.service.impl;
 
+import com.riskhan.desk_pilot_b.audit.entity.AuditAction;
+import com.riskhan.desk_pilot_b.audit.service.AuditService;
 import com.riskhan.desk_pilot_b.category.dto.CategoryRequest;
 import com.riskhan.desk_pilot_b.category.dto.CategoryResponse;
 import com.riskhan.desk_pilot_b.category.entity.Category;
@@ -8,6 +10,7 @@ import com.riskhan.desk_pilot_b.category.repository.CategoryRepository;
 import com.riskhan.desk_pilot_b.category.service.CategoryService;
 import com.riskhan.desk_pilot_b.common.exception.BusinessRuleException;
 import com.riskhan.desk_pilot_b.common.exception.ResourceNotFoundException;
+import com.riskhan.desk_pilot_b.common.security.CurrentUser;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -22,6 +25,7 @@ public class CategoryServiceImpl implements CategoryService {
 
     private final CategoryRepository categoryRepository;
     private final CategoryMapper categoryMapper;
+    private final AuditService auditService;
 
     @Override
     public List<CategoryResponse> list(UUID tenantId) {
@@ -32,16 +36,28 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     @Transactional
-    public CategoryResponse create(CategoryRequest request, UUID tenantId) {
+    public CategoryResponse create(CategoryRequest request, CurrentUser user) {
         Category category = new Category();
-        category.setTenantId(tenantId);
-        return save(category, request);
+        category.setTenantId(user.tenantId());
+        save(category, request);
+        audit(category, AuditAction.CATEGORY_CREATED, null, category.getDefaultPriority().name(), user);
+        return categoryMapper.toResponse(category);
     }
 
     @Override
     @Transactional
-    public CategoryResponse update(UUID id, CategoryRequest request, UUID tenantId) {
-        return save(getById(id, tenantId), request);
+    public CategoryResponse update(UUID id, CategoryRequest request, CurrentUser user) {
+        Category category = getById(id, user.tenantId());
+        String name = category.getName();
+        String priority = category.getDefaultPriority().name();
+        save(category, request);
+        audit(category, AuditAction.CATEGORY_RENAMED, name, category.getName(), user);
+        audit(category, AuditAction.CATEGORY_PRIORITY_CHANGED, priority, category.getDefaultPriority().name(), user);
+        return categoryMapper.toResponse(category);
+    }
+
+    private void audit(Category category, AuditAction action, String before, String after, CurrentUser user) {
+        auditService.recordChange(user.tenantId(), user.id(), action, category.getName(), before, after);
     }
 
     @Override
@@ -56,7 +72,7 @@ public class CategoryServiceImpl implements CategoryService {
         }
     }
 
-    private CategoryResponse save(Category category, CategoryRequest request) {
+    private void save(Category category, CategoryRequest request) {
         String name = request.name().trim();
         categoryRepository.findByNameIgnoreCaseAndTenantId(name, category.getTenantId())
                 .filter(existing -> !existing.getId().equals(category.getId()))
@@ -65,7 +81,7 @@ public class CategoryServiceImpl implements CategoryService {
                 });
         category.setName(name);
         category.setDefaultPriority(request.defaultPriority());
-        return categoryMapper.toResponse(categoryRepository.save(category));
+        categoryRepository.save(category);
     }
 
     private static ResourceNotFoundException notFound() {

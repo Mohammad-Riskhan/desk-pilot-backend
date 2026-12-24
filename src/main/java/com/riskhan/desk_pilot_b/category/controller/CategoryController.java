@@ -38,7 +38,7 @@ public class CategoryController {
     @PreAuthorize("hasRole('COMPANY_ADMIN')")
     public CategoryResponse create(
             @Valid @RequestBody CategoryRequest request, @AuthenticationPrincipal CurrentUser user) {
-        return categoryService.create(request, user.tenantId());
+        return categoryService.create(request, user);
     }
 
     @PutMapping("/{id}")
@@ -47,6 +47,6 @@ public class CategoryController {
             @PathVariable UUID id,
             @Valid @RequestBody CategoryRequest request,
             @AuthenticationPrincipal CurrentUser user) {
-        return categoryService.update(id, request, user.tenantId());
+        return categoryService.update(id, request, user);
     }
 }

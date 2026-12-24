@@ -1,5 +1,7 @@
 package com.riskhan.desk_pilot_b.auth.service.impl;
 
+import com.riskhan.desk_pilot_b.audit.entity.AuditAction;
+import com.riskhan.desk_pilot_b.audit.service.AuditService;
 import com.riskhan.desk_pilot_b.auth.dto.AuthResponse;
 import com.riskhan.desk_pilot_b.auth.dto.CompanySignUpRequest;
 import com.riskhan.desk_pilot_b.auth.dto.LoginRequest;
@@ -31,6 +33,7 @@ public class AuthServiceImpl implements AuthService {
     private final UserService userService;
     private final UserMapper userMapper;
     private final JwtService jwtService;
+    private final AuditService auditService;
 
     @Override
     @Transactional
@@ -39,6 +42,7 @@ public class AuthServiceImpl implements AuthService {
         slaService.createDefaults(tenant.getId());
         User admin = userService.create(
                 tenant.getId(), request.fullName(), request.email(), request.password(), Role.COMPANY_ADMIN);
+        auditNewUser(admin);
         return toAuthResponse(admin, tenant);
     }
 
@@ -50,16 +54,30 @@ public class AuthServiceImpl implements AuthService {
                         "COMPANY_NOT_FOUND", "No company uses this company code"));
         User customer = userService.create(
                 tenant.getId(), request.fullName(), request.email(), request.password(), Role.CUSTOMER);
+        auditNewUser(customer);
         return toAuthResponse(customer, tenant);
     }
 
+    /** Someone who created their own account. */
+    private void auditNewUser(User user) {
+        auditService.recordChange(
+                user.getTenantId(),
+                user.getId(),
+                AuditAction.USER_CREATED,
+                user.getFullName(),
+                null,
+                user.getRole().name());
+    }
+
     @Override
+    @Transactional
     public AuthResponse login(LoginRequest request) {
         // The same error for every cause, so it doesn't reveal which part was wrong.
         Tenant tenant = tenantService.findByCode(request.companyCode())
                 .orElseThrow(InvalidCredentialsException::new);
         User user = userService.findByCredentials(tenant.getId(), request.email(), request.password())
                 .orElseThrow(InvalidCredentialsException::new);
+        auditService.record(tenant.getId(), user.getId(), AuditAction.LOGIN, user.getFullName());
         return toAuthResponse(user, tenant);
     }
 

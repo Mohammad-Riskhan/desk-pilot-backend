@@ -1,9 +1,13 @@
 package com.riskhan.desk_pilot_b.user.service.impl;
 
+import com.riskhan.desk_pilot_b.audit.entity.AuditAction;
+import com.riskhan.desk_pilot_b.audit.service.AuditService;
+import com.riskhan.desk_pilot_b.category.dto.CategoryResponse;
 import com.riskhan.desk_pilot_b.category.service.CategoryService;
 import com.riskhan.desk_pilot_b.common.dto.PageResponse;
 import com.riskhan.desk_pilot_b.common.exception.BusinessRuleException;
 import com.riskhan.desk_pilot_b.common.exception.ResourceNotFoundException;
+import com.riskhan.desk_pilot_b.common.security.CurrentUser;
 import com.riskhan.desk_pilot_b.user.dto.AgentOption;
 import com.riskhan.desk_pilot_b.user.dto.CreateStaffRequest;
 import com.riskhan.desk_pilot_b.user.dto.UpdateStaffRequest;
@@ -19,6 +23,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.PageRequest;
@@ -37,6 +42,7 @@ public class UserServiceImpl implements UserService {
     private final CategoryService categoryService;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
+    private final AuditService auditService;
 
     @Override
     @Transactional
@@ -118,24 +124,46 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public UserListItem createStaff(CreateStaffRequest request, UUID tenantId) {
+    public UserListItem createStaff(CreateStaffRequest request, CurrentUser admin) {
         User user = create(
-                tenantId, request.fullName(), request.email(), request.password(), request.role().toRole());
+                admin.tenantId(),
+                request.fullName(),
+                request.email(),
+                request.password(),
+                request.role().toRole());
         setCategories(user, request.categoryIds());
+        audit(user, AuditAction.USER_CREATED, null, user.getRole().name(), admin);
         return userMapper.toListItem(user);
     }
 
     @Override
     @Transactional
-    public UserListItem updateStaff(UUID id, UpdateStaffRequest request, UUID tenantId) {
-        User user = getById(id, tenantId);
+    public UserListItem updateStaff(UUID id, UpdateStaffRequest request, CurrentUser admin) {
+        User user = getById(id, admin.tenantId());
         if (user.getRole() != Role.AGENT && user.getRole() != Role.TEAM_LEADER) {
             throw new BusinessRuleException("USER_NOT_EDITABLE", "Only agents and team leaders can be changed");
         }
+        String name = user.getFullName();
+        String role = user.getRole().name();
+        String categories = categoryNames(user);
         user.setFullName(request.fullName().trim());
         user.setRole(request.role().toRole());
         setCategories(user, request.categoryIds());
+        audit(user, AuditAction.USER_RENAMED, name, user.getFullName(), admin);
+        audit(user, AuditAction.USER_ROLE_CHANGED, role, user.getRole().name(), admin);
+        audit(user, AuditAction.USER_CATEGORIES_CHANGED, categories, categoryNames(user), admin);
         return userMapper.toListItem(user);
+    }
+
+    private void audit(User user, AuditAction action, String before, String after, CurrentUser admin) {
+        auditService.recordChange(admin.tenantId(), admin.id(), action, user.getFullName(), before, after);
+    }
+
+    private String categoryNames(User user) {
+        return categoryService.list(user.getTenantId()).stream()
+                .filter(category -> user.getCategoryIds().contains(category.id()))
+                .map(CategoryResponse::name)
+                .collect(Collectors.joining(", "));
     }
 
     private void setCategories(User user, Set<UUID> categoryIds) {

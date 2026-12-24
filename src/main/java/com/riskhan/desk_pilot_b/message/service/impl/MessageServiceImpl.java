@@ -1,6 +1,7 @@
 package com.riskhan.desk_pilot_b.message.service.impl;
 
 import com.riskhan.desk_pilot_b.attachment.service.AttachmentService;
+import com.riskhan.desk_pilot_b.audit.service.AuditService;
 import com.riskhan.desk_pilot_b.common.realtime.RealtimePublisher;
 import com.riskhan.desk_pilot_b.common.realtime.Topics;
 import com.riskhan.desk_pilot_b.common.security.CurrentUser;
@@ -14,6 +15,7 @@ import com.riskhan.desk_pilot_b.message.repository.MessageRepository;
 import com.riskhan.desk_pilot_b.message.service.MessageService;
 import com.riskhan.desk_pilot_b.notification.entity.NotificationType;
 import com.riskhan.desk_pilot_b.notification.service.NotificationService;
+import com.riskhan.desk_pilot_b.tenant.service.TenantService;
 import com.riskhan.desk_pilot_b.ticket.dto.TicketActions;
 import com.riskhan.desk_pilot_b.ticket.entity.Ticket;
 import com.riskhan.desk_pilot_b.ticket.entity.TicketStatus;
@@ -43,6 +45,8 @@ public class MessageServiceImpl implements MessageService {
     private final UserService userService;
     private final NotificationService notificationService;
     private final RealtimePublisher realtime;
+    private final AuditService auditService;
+    private final TenantService tenantService;
 
     @Override
     public List<MessageResponse> list(UUID ticketId, CurrentUser user) {
@@ -78,8 +82,9 @@ public class MessageServiceImpl implements MessageService {
                 notificationService.add(ticket.getAssignee(), NotificationType.REPLY, ticket);
             }
             if (replyStartsWork(ticket, author)) {
+                TicketStatus before = ticket.getStatus();
                 ticket.moveTo(TicketStatus.IN_PROGRESS);
-                addEvent(ticket, author, EventType.STATUS_CHANGED, TicketStatus.IN_PROGRESS.name());
+                addEvent(ticket, author, EventType.STATUS_CHANGED, before.name(), ticket.getStatus().name());
             }
         }
         return messageMapper.toResponse(message);
@@ -93,12 +98,19 @@ public class MessageServiceImpl implements MessageService {
 
     @Override
     @Transactional
-    public void addEvent(Ticket ticket, User actor, EventType type, String value) {
+    public void addEvent(Ticket ticket, User actor, EventType type, String before, String after) {
         Message event = newMessage(ticket, actor, MessageType.EVENT);
         event.setEventType(type);
-        event.setEventValue(value);
+        event.setEventValue(after);
         messageRepository.save(event);
         publishChange(ticket, type != EventType.ESCALATED);
+        auditService.recordChange(
+                ticket.getTenantId(),
+                actor == null ? null : actor.getId(),
+                type.getAuditAction(),
+                ticket.key(tenantService.getById(ticket.getTenantId()).getCode()),
+                before,
+                after);
     }
 
     private static boolean replyStartsWork(Ticket ticket, User author) {

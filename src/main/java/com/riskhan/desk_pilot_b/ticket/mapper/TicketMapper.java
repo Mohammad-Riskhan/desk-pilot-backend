@@ -1,5 +1,6 @@
 package com.riskhan.desk_pilot_b.ticket.mapper;
 
+import com.riskhan.desk_pilot_b.rating.dto.RatingDto;
 import com.riskhan.desk_pilot_b.ticket.dto.SlaInfo;
 import com.riskhan.desk_pilot_b.ticket.dto.TicketActions;
 import com.riskhan.desk_pilot_b.ticket.dto.TicketListItem;
@@ -35,10 +36,12 @@ public class TicketMapper {
                 ticket.getEscalatedAt() != null);
     }
 
-    public TicketResponse toResponse(Ticket ticket, String companyCode, boolean withSla, TicketActions actions) {
+    public TicketResponse toResponse(
+            Ticket ticket, String companyCode, boolean withSla, TicketActions actions, RatingDto rating) {
         return new TicketResponse(
                 toListItem(ticket, companyCode, withSla),
                 ticket.getAssignee() == null ? null : ticket.getAssignee().getId(),
-                actions);
+                actions,
+                rating);
     }
 }

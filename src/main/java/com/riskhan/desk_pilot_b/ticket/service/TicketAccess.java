@@ -49,6 +49,7 @@ public class TicketAccess {
                 open && user.role() == Role.AGENT && ticket.getAssignee() == null,
                 open && manager,
                 open && handles,
+                customer && ticket.getStatus() == RESOLVED,
                 customer ? customerStatuses(ticket) : handles ? staffStatuses(ticket) : Set.of());
     }
 

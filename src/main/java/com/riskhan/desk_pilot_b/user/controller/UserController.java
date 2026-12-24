@@ -64,7 +64,7 @@ public class UserController {
     @ResponseStatus(HttpStatus.CREATED)
     public UserListItem createStaff(
             @Valid @RequestBody CreateStaffRequest request, @AuthenticationPrincipal CurrentUser user) {
-        return userService.createStaff(request, user.tenantId());
+        return userService.createStaff(request, user);
     }
 
     @PutMapping("/{id}")
@@ -72,6 +72,6 @@ public class UserController {
             @PathVariable UUID id,
             @Valid @RequestBody UpdateStaffRequest request,
             @AuthenticationPrincipal CurrentUser user) {
-        return userService.updateStaff(id, request, user.tenantId());
+        return userService.updateStaff(id, request, user);
     }
 }

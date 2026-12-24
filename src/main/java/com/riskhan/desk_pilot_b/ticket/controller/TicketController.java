@@ -2,6 +2,7 @@ package com.riskhan.desk_pilot_b.ticket.controller;
 
 import com.riskhan.desk_pilot_b.common.dto.PageResponse;
 import com.riskhan.desk_pilot_b.common.security.CurrentUser;
+import com.riskhan.desk_pilot_b.rating.dto.RatingDto;
 import com.riskhan.desk_pilot_b.ticket.dto.AssigneeRequest;
 import com.riskhan.desk_pilot_b.ticket.dto.CreateTicketRequest;
 import com.riskhan.desk_pilot_b.ticket.dto.PriorityRequest;
@@ -88,5 +89,11 @@ public class TicketController {
             @Valid @RequestBody AssigneeRequest request,
             @AuthenticationPrincipal CurrentUser user) {
         return ticketService.assign(id, request.agentId(), user);
+    }
+
+    @PostMapping("/{id}/rating")
+    public TicketResponse rate(
+            @PathVariable UUID id, @Valid @RequestBody RatingDto rating, @AuthenticationPrincipal CurrentUser user) {
+        return ticketService.rate(id, rating, user);
     }
 }

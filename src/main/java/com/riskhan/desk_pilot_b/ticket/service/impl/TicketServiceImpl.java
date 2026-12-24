@@ -9,6 +9,8 @@ import com.riskhan.desk_pilot_b.message.entity.EventType;
 import com.riskhan.desk_pilot_b.message.service.MessageService;
 import com.riskhan.desk_pilot_b.notification.entity.NotificationType;
 import com.riskhan.desk_pilot_b.notification.service.NotificationService;
+import com.riskhan.desk_pilot_b.rating.dto.RatingDto;
+import com.riskhan.desk_pilot_b.rating.service.RatingService;
 import com.riskhan.desk_pilot_b.sla.service.SlaService;
 import com.riskhan.desk_pilot_b.tenant.service.TenantService;
 import com.riskhan.desk_pilot_b.ticket.dto.CreateTicketRequest;
@@ -55,6 +57,7 @@ public class TicketServiceImpl implements TicketService {
     private final UserService userService;
     private final SlaService slaService;
     private final NotificationService notificationService;
+    private final RatingService ratingService;
 
     @Override
     public PageResponse<TicketListItem> list(TicketView view, String search, int page, CurrentUser user) {
@@ -128,9 +131,7 @@ public class TicketServiceImpl implements TicketService {
             throw new BusinessRuleException(
                     "STATUS_NOT_ALLOWED", "The status cannot change from " + ticket.getStatus() + " to " + status);
         }
-        ticket.moveTo(status);
-        ticket.touch();
-        messageService.addEvent(ticket, actor(user), EventType.STATUS_CHANGED, status.name());
+        moveTo(ticket, status, user);
         return toResponse(ticket, user);
     }
 
@@ -140,10 +141,11 @@ public class TicketServiceImpl implements TicketService {
         Ticket ticket = ticketAccess.getForUpdate(id, user);
         requireAllowed(ticketAccess.actions(ticket, user).changePriority());
         if (ticket.getPriority() != priority) {
+            Priority before = ticket.getPriority();
             ticket.setPriority(priority);
             slaService.setDeadlines(ticket);
             ticket.touch();
-            messageService.addEvent(ticket, actor(user), EventType.PRIORITY_CHANGED, priority.name());
+            messageService.addEvent(ticket, actor(user), EventType.PRIORITY_CHANGED, before.name(), priority.name());
         }
         return toResponse(ticket, user);
     }
@@ -169,14 +171,32 @@ public class TicketServiceImpl implements TicketService {
         return toResponse(ticket, user);
     }
 
+    @Override
+    @Transactional
+    public TicketResponse rate(UUID id, RatingDto rating, CurrentUser user) {
+        Ticket ticket = ticketAccess.getForUpdate(id, user);
+        requireAllowed(ticketAccess.actions(ticket, user).rate());
+        ratingService.add(ticket, rating);
+        moveTo(ticket, TicketStatus.CLOSED, user);
+        return toResponse(ticket, user);
+    }
+
+    private void moveTo(Ticket ticket, TicketStatus status, CurrentUser user) {
+        TicketStatus before = ticket.getStatus();
+        ticket.moveTo(status);
+        ticket.touch();
+        messageService.addEvent(ticket, actor(user), EventType.STATUS_CHANGED, before.name(), status.name());
+    }
+
     /** The actor is null when the system assigns the ticket. */
     private void setAssignee(Ticket ticket, User agent, User actor) {
+        String before = ticket.getAssignee() == null ? null : ticket.getAssignee().getFullName();
         ticket.setAssignee(agent);
         if (ticket.getStatus() == TicketStatus.NEW) {
             ticket.moveTo(TicketStatus.OPEN);
         }
         ticket.touch();
-        messageService.addEvent(ticket, actor, EventType.ASSIGNED, agent.getFullName());
+        messageService.addEvent(ticket, actor, EventType.ASSIGNED, before, agent.getFullName());
         if (agent != actor) {
             notificationService.add(agent, NotificationType.ASSIGNED, ticket);
         }
@@ -188,7 +208,11 @@ public class TicketServiceImpl implements TicketService {
 
     private TicketResponse toResponse(Ticket ticket, CurrentUser user) {
         return ticketMapper.toResponse(
-                ticket, companyCode(user), user.role() != Role.CUSTOMER, ticketAccess.actions(ticket, user));
+                ticket,
+                companyCode(user),
+                user.role() != Role.CUSTOMER,
+                ticketAccess.actions(ticket, user),
+                ratingService.find(ticket).orElse(null));
     }
 
     private String companyCode(CurrentUser user) {

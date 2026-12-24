@@ -1,6 +1,9 @@
 package com.riskhan.desk_pilot_b.sla.service.impl;
 
+import com.riskhan.desk_pilot_b.audit.entity.AuditAction;
+import com.riskhan.desk_pilot_b.audit.service.AuditService;
 import com.riskhan.desk_pilot_b.common.exception.BusinessRuleException;
+import com.riskhan.desk_pilot_b.common.security.CurrentUser;
 import com.riskhan.desk_pilot_b.sla.dto.SlaTargetDto;
 import com.riskhan.desk_pilot_b.sla.entity.SlaTarget;
 import com.riskhan.desk_pilot_b.sla.mapper.SlaTargetMapper;
@@ -31,6 +34,7 @@ public class SlaServiceImpl implements SlaService {
 
     private final SlaTargetRepository targetRepository;
     private final SlaTargetMapper targetMapper;
+    private final AuditService auditService;
 
     @Override
     @Transactional
@@ -54,7 +58,7 @@ public class SlaServiceImpl implements SlaService {
 
     @Override
     @Transactional
-    public List<SlaTargetDto> update(List<SlaTargetDto> targets, UUID tenantId) {
+    public List<SlaTargetDto> update(List<SlaTargetDto> targets, CurrentUser user) {
         Set<Priority> priorities = targets.stream().map(SlaTargetDto::priority).collect(Collectors.toSet());
         boolean complete = targets.size() == Priority.values().length && priorities.size() == targets.size();
         if (!complete || targets.stream().anyMatch(t -> t.resolutionMinutes() < t.firstResponseMinutes())) {
@@ -63,9 +67,18 @@ public class SlaServiceImpl implements SlaService {
                     "Send every priority once, with a resolution time of at least the first response time");
         }
         for (SlaTargetDto values : targets) {
-            setMinutes(targetRepository.findByTenantIdAndPriority(tenantId, values.priority()), values);
+            SlaTarget target = targetRepository.findByTenantIdAndPriority(user.tenantId(), values.priority());
+            String before = describe(target);
+            setMinutes(target, values);
+            auditService.recordChange(
+                    user.tenantId(),
+                    user.id(),
+                    AuditAction.SLA_TARGET_CHANGED,
+                    values.priority().name(),
+                    before,
+                    describe(target));
         }
-        return list(tenantId);
+        return list(user.tenantId());
     }
 
     @Override
@@ -74,6 +87,10 @@ public class SlaServiceImpl implements SlaService {
         ticket.setDeadlines(
                 Duration.ofMinutes(target.getFirstResponseMinutes()),
                 Duration.ofMinutes(target.getResolutionMinutes()));
+    }
+
+    private static String describe(SlaTarget target) {
+        return target.getFirstResponseMinutes() + " / " + target.getResolutionMinutes();
     }
 
     private static void setMinutes(SlaTarget target, SlaTargetDto values) {

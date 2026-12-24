@@ -2,6 +2,7 @@ package com.riskhan.desk_pilot_b.ticket.service;
 
 import com.riskhan.desk_pilot_b.common.dto.PageResponse;
 import com.riskhan.desk_pilot_b.common.security.CurrentUser;
+import com.riskhan.desk_pilot_b.rating.dto.RatingDto;
 import com.riskhan.desk_pilot_b.ticket.dto.CreateTicketRequest;
 import com.riskhan.desk_pilot_b.ticket.dto.TicketListItem;
 import com.riskhan.desk_pilot_b.ticket.dto.TicketResponse;
@@ -30,4 +31,7 @@ public interface TicketService {
 
     /** A team leader or admin gives the ticket to an agent. */
     TicketResponse assign(UUID id, UUID agentId, CurrentUser user);
+
+    /** The customer rates a resolved ticket, which also closes it. */
+    TicketResponse rate(UUID id, RatingDto rating, CurrentUser user);
 }

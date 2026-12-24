@@ -1,6 +1,7 @@
 package com.riskhan.desk_pilot_b.user.service;
 
 import com.riskhan.desk_pilot_b.common.dto.PageResponse;
+import com.riskhan.desk_pilot_b.common.security.CurrentUser;
 import com.riskhan.desk_pilot_b.user.dto.AgentOption;
 import com.riskhan.desk_pilot_b.user.dto.CreateStaffRequest;
 import com.riskhan.desk_pilot_b.user.dto.UpdateStaffRequest;
@@ -38,8 +39,8 @@ public interface UserService {
 
     PageResponse<UserListItem> list(UserGroup group, String search, int page, UUID tenantId);
 
-    UserListItem createStaff(CreateStaffRequest request, UUID tenantId);
+    UserListItem createStaff(CreateStaffRequest request, CurrentUser admin);
 
     /** Changes an agent or team leader. Admins and customers cannot be changed. */
-    UserListItem updateStaff(UUID id, UpdateStaffRequest request, UUID tenantId);
+    UserListItem updateStaff(UUID id, UpdateStaffRequest request, CurrentUser admin);
 }
