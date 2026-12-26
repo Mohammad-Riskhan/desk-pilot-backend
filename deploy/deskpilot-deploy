@@ -1,0 +1,57 @@
+#!/bin/bash
+# The only command the deploy key may run (forced in authorized_keys of deskpilotdeploy).
+# Belongs in /usr/local/sbin/deskpilot-deploy, owner root:root, mode 755.
+#   rsync ...         writes the website, only inside /var/www/deskpilot
+#   backend SHA256    installs the WAR sent through standard input
+set -euo pipefail
+umask 022
+
+fail() { echo "ERROR: $*" >&2; exit 1; }
+
+DIR=/opt/deskpilot
+WAR=$DIR/deskpilot.war
+read -r command sum extra <<< "${SSH_ORIGINAL_COMMAND:-}"
+
+if [ "$command" = rsync ]; then
+    exec /usr/bin/rrsync -wo /var/www/deskpilot
+fi
+[ "$command" = backend ] && [[ $sum =~ ^[0-9a-f]{64}$ ]] && [ -z "$extra" ] || fail "not allowed"
+
+# Finish, or roll back, even if the connection breaks
+trap '' HUP PIPE
+exec 9> "$DIR/.lock"
+flock -n 9 || fail "another deployment is running"
+
+restart() {
+    sudo systemctl reset-failed deskpilot || true
+    sudo systemctl restart deskpilot
+}
+
+healthy() {
+    local i
+    for ((i = 0; i < 60; i++)); do
+        # DeskPilot's own answer without a login, so another application is not mistaken for it
+        curl -s -m 3 http://127.0.0.1:8084/api/v1/auth/me | grep -q '"code":"UNAUTHENTICATED"' && return 0
+        ! systemctl is-failed --quiet deskpilot || return 1
+        sleep 3
+    done
+    return 1
+}
+
+cat > "$WAR.new"
+echo "$sum  $WAR.new" | sha256sum --check --status || fail "the file arrived damaged, nothing was changed"
+
+[ ! -f "$WAR" ] || cp -p "$WAR" "$WAR.old"
+mv "$WAR.new" "$WAR"
+if restart && healthy; then
+    echo "The new version is running."
+    exit 0
+fi
+
+echo "The new version did not start." >&2
+[ -f "$WAR.old" ] || fail "there is no old version to go back to"
+cp -p "$WAR.old" "$WAR"
+if restart && healthy; then
+    fail "The old version is running again."
+fi
+fail "The old version did not start either."

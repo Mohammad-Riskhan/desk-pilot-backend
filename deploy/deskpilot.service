@@ -1,0 +1,33 @@
+[Unit]
+Description=DeskPilot backend
+Wants=network-online.target
+After=network-online.target postgresql.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=deskpilot
+Group=deskpilot
+# Creates /var/lib/deskpilot, where the attachments are stored
+StateDirectory=deskpilot
+WorkingDirectory=/var/lib/deskpilot
+EnvironmentFile=/etc/deskpilot.env
+# The server is shared: DeskPilot stays small and is the first to be stopped when memory runs out
+MemoryMax=600M
+OOMScoreAdjust=800
+ExecStart=/usr/bin/java -Xmx320m -XX:+UseSerialGC -jar /opt/deskpilot/deskpilot.war
+
+Restart=on-failure
+RestartSec=10
+# Java ends with 143 after a normal stop
+SuccessExitStatus=143
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
