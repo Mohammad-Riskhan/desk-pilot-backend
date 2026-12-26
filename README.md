@@ -66,6 +66,8 @@ CREATE DATABASE desk_pilot;
 ### 2. Add your settings
 Copy `local.properties.example` to `local.properties` (ignored by git) and fill it in. Environment variables with the same names also work.
 
+To put the app online, see [deploy/README.md](deploy/README.md).
+
 | Variable | Example |
 |---|---|
 | `DB_URL` | `jdbc:postgresql://localhost:5432/desk_pilot` |
@@ -86,7 +88,23 @@ If the database has no company yet, the backend also loads a demo company with n
 | Company Admin | `admin@demo.lk` |
 | Team Leader | `leader@demo.lk` |
 | Agent | `agent1@demo.lk`, `agent2@demo.lk` (billing only) |
-| Customer | `customer@demo.lk`, `customer2@demo.lk` |
+| Customer | `customer@demo.lk` |
+
+Each ticket shows something different:
+
+| Ticket | What it shows |
+|---|---|
+| Slow connection every evening | Closed with a 2-star rating; staff accepted the AI suggestion |
+| Voicemail does not work | Reopened by the customer and given to another agent |
+| Do you have an office in Kandy? | The agent got an SLA warning |
+| The app logs me out all the time | Waiting on the customer, so the SLA timer is paused |
+| How do I change my package? | Resolved; the customer can rate, close or reopen it |
+| Charged twice this month | In progress, with an attachment and an internal note |
+| Internet has been down all day | Escalated after a missed SLA target; unhappy customer |
+| Wrong amount on my last bill | An AI suggestion to accept or ignore |
+| Can I keep my router when I move? | Created by staff for the customer; unassigned, so an agent can take it |
+
+The SLA timers keep running, so more of the open tickets are escalated if you leave them for some hours.
 
 To start without it, add `app.sample-data=false` to `local.properties`. If `CLAUDE_API_KEY` is set when the sample data is loaded, the AI also checks these nine tickets once.
 
